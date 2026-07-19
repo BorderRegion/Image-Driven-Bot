@@ -1,0 +1,31 @@
+positions:
+  1:
+    - 位置1
+    - 位置一
+    - 一号
+    - 1号
+    - gong1
+    - GONG1
+  2:
+    - 位置2
+    - 位置二
+    - 二号
+    - 2号
+    - gong2
+    - GONG2
+
+actions:
+  chop:
+    command: pk
+    display: 劈砍
+    keywords:
+      - 劈砍
+      - 劈
+      - 砍
+  thrust:
+    command: cj
+    display: 刺击
+    keywords:
+      - 刺击
+      - 刺
+      - 突刺

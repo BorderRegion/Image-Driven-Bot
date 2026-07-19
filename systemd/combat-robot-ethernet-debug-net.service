@@ -1,0 +1,12 @@
+[Unit]
+Description=Combat Robot ethernet direct debug address
+After=network-pre.target
+Before=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/combat_robot
+ExecStart=/opt/combat_robot/scripts/setup_ethernet_debug_net.sh
+
+[Install]
+WantedBy=multi-user.target

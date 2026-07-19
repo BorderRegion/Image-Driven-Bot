@@ -1,0 +1,14 @@
+[Unit]
+Description=Combat Robot START signal listener
+After=network-online.target
+Conflicts=serial-getty@ttyAMA0.service
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/combat_robot
+ExecStart=/bin/su - root -c /opt/combat_robot/scripts/run_start_listener.sh
+Restart=on-failure
+RestartSec=5s
+
+[Install]
+WantedBy=multi-user.target

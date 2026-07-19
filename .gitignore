@@ -1,0 +1,52 @@
+# 原始归档不进入源码仓库
+/报告写作与实验材料包_20260714/
+/项目完整资料_20260712/
+/报告写作与实验材料包_20260714_小于1MB.zip
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+
+# 本地配置与凭据
+.env
+.env.*
+*.pem
+*.key
+
+# 模型、数据与生成结果
+*.pt
+*.pth
+*.onnx
+*.om
+*.engine
+*.weights
+*.tar
+*.tar.gz
+*.tgz
+*.zip
+*.7z
+*.rar
+*.apk
+*.mp4
+*.avi
+*.mov
+*.mkv
+logs/
+output/
+outputs/
+runs/
+datasets/
+
+# 编辑器与系统文件
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+desktop.ini

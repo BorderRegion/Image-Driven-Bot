@@ -1,0 +1,32 @@
+transport: text_short_code_over_uart
+port: /dev/ttyAMA0
+baud: 115200
+
+commands:
+  move_forward: fw{ms}
+  move_backward: bw{ms}
+  turn_left: cc{ms}
+  turn_right: cw{ms}
+  move_control: mv{angle},{speed},{turn},{ms}
+  stop: st
+  heartbeat: "??"
+  voice_task: vc{number}
+  attack_chop: pk
+  attack_thrust: cj
+  arm_lift: bq
+  arm_down: fx
+  defend: fy
+  turn_ccw_90: n90
+  turn_cw_90: s90
+
+low_level_reference:
+  header: [0xF5, 0x5F]
+  checksum: bitwise_not_sum8
+  action_motion_set: [0x07, 0x55]
+  action_motion_run: [0x07, 0x54]
+  chassis: [0x08, 0x02]
+
+responses:
+  ok: OK
+  ready_prefix: READY
+  start: START

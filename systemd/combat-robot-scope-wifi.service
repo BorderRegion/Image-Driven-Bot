@@ -1,0 +1,13 @@
+[Unit]
+Description=Combat Robot scope debug WiFi hotspot
+After=NetworkManager.service network-online.target
+Wants=NetworkManager.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/combat_robot
+ExecStart=/opt/combat_robot/scripts/setup_scope_wifi.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

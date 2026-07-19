@@ -1,0 +1,71 @@
+camera:
+  source: /dev/video0
+  width: 1280
+  height: 720
+  fps: 30
+  fourcc: MJPG
+  buffer_size: 1
+  calibration:
+    focal_length_px: 0.0
+    distance_method: external_distance_model
+
+field:
+  length_m: 2.50
+  width_m: 2.50
+  positioning: vision_only
+
+objects:
+  pillar:
+    width_m: 0.18
+    depth_m: 0.15
+    height_m: 0.37
+
+models:
+  default: yolov5n
+  yolov5n:
+    om: /root/yolo_board_work/om/yolov5n_best.om
+    onnx: /root/yolo_board_work/models/yolov5n_best_opset11_static.onnx
+  yolov5s:
+    om: /root/yolo_board_work/om/yolov5s_best.om
+    onnx: /root/yolo_board_work/models/yolov5s_best_opset11_static.onnx
+  acl_infer_script: /root/yolo_board_work/board_yolov5_acl_infer.py
+  acl_deploy_dir: /root/yolo_board_work
+  ascend_env: /usr/local/Ascend/ascend-toolkit/set_env.sh
+
+distance_model:
+  enabled: true
+  module: /root/yolo_board_work/distance_model.py
+  model: /root/yolo_board_work/distance_model.json
+  cadence_frames: 2
+  max_age_frames: 6
+  min_pillar_cm: 10
+  max_pillar_cm: 85
+  min_wall_cm: 0
+  max_wall_cm: 115
+  # Rolling median over the last N valid wall readings (2026-07-07 board
+  # log: estimate flapped 36<->110cm frame to frame). 1 disables.
+  wall_median_window: 3
+
+serial:
+  port: /dev/ttyAMA0
+  baud: 115200
+  dry_run_default: true
+  stop_code: st
+  allow_console_port: true
+
+start_listener:
+  port: /dev/ttyAMA0
+  ports:
+    - /dev/ttyAMA0
+  baud: 115200
+  start_on_ready: false
+  allow_console_port: true
+  out_dir: /opt/combat_robot/logs/start_listener
+
+ocr:
+  engine: tesseract
+  binary: tesseract
+  language: chi_sim
+
+qr:
+  engine: opencv

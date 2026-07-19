@@ -1,0 +1,418 @@
+yolo:
+  imgsz: 640
+  iou: 0.45
+  conf:
+    pillar: 0.25
+    gong: 0.25
+    qrcode: 0.20
+    label: 0.22
+
+ocr:
+  label_crop_padding_ratio: 0.12
+  min_vote_ratio: 0.60
+  vote_frames: 3
+
+qr:
+  crop_padding_ratio: 0.20
+  retry_frames: 5
+  # First frame(s) after entering SCAN_QR are motion-blurred by the previous
+  # timed command; their decode failures do not consume retry budget.
+  settle_frames: 1
+
+hit_judge:
+  delay_frames: 2
+  # 2026-07-07: only two gongs exist; once the QR-confirmed gong has been
+  # attacked the mission is complete. The visual hit judge is a conservative
+  # frame-diff placeholder - False/None must never restart gong search.
+  attack_complete_is_terminal: true
+  # Frames to wait for a hit verdict before treating a silent judge as
+  # complete (old behavior waited forever).
+  timeout_frames: 8
+
+runtime_safety_monitor:
+  enabled: false
+
+motion:
+  short_step_ms: 300
+  normal_step_ms: 500
+  max_single_motion_ms: 1000
+  # Legacy summary field. Runtime waits are command-specific values below.
+  settle_after_motion_s: 1.20
+  settle_after_stop_s: 0.08
+  settle_after_voice_s: 0.25
+  settle_after_short_turn_s: 0.18
+  settle_after_drive_s: 0.16
+  settle_after_orbit_s: 0.18
+  settle_after_large_turn_s: 0.35
+  settle_after_attack_s: 0.80
+  short_turn_max_ms: 80
+  ninety_turn_equivalent_ms: 700
+  flush_frames_after_motion: 1
+
+visual_servo:
+  center_deadband_px: 70
+  turn_step_ms: 55
+  min_turn_step_ms: 20
+  turn_full_offset_ratio: 0.35
+  forward_step_ms: 210
+  fine_forward_step_ms: 200
+  search_step_ms: 120
+  # Pillar orbit calibrated on board with the robot front about 30 cm from
+  # the rectangular pillar:
+  #   mv260,24,125,900 -> about 45 deg orbit, radius stays ~30 cm,
+  #   robot heading stays pointed at the pillar.
+  # Once the label is visible but not yet OCR-ready, use the smaller
+  # label_refine_* half-step to avoid overshooting the frontal view.
+  orbit_step_ms: 900
+  orbit_speed: 24
+  orbit_turn: 125
+  orbit_forward_bias_deg: 20
+  orbit_left_angle_deg: 260
+  orbit_right_angle_deg: 100
+  orbit_radius_adjust_deg: 20
+  # Tightened: 170 px (~8.6 deg) let each 45-degree arc launch with a large
+  # heading bias, which is exactly how per-step orbit drift accumulates.
+  orbit_recenter_deadband_ratio: 0.09
+  orbit_recenter_deadband_min_px: 110
+  # One full orbit_step_ms arc sweeps about this many degrees (board 2026-07-05).
+  orbit_full_step_deg: 45
+  # Blind orbit steps (no pillar in view) are scaled down: open loop drift halves.
+  blind_orbit_step_scale: 0.5
+  blind_orbit_half_step_limit: 10
+  # Bounded blind orbit (expert fix 2026-07-06): after 4 consecutive blind
+  # arcs (~90 deg of intended sweep, zero pillar sightings) stop translating
+  # and rotate in place to re-find the pillar. Open-loop blind arc chains
+  # grew the ring radius into actual wall contact in 14/120 shipped sweeps.
+  blind_orbit_max_translation_steps: 4
+  # Label refinement: direction from text tilt sign, step proportional to tilt.
+  label_refine_tilt_min_deg: 3.0
+  # Below this frontality the text-tilt sign is unreliable (side/near-side
+  # view): skip tilt-directed micro-refine and keep orbiting in the current
+  # direction. Field feedback: around 40 deg side view can score above 0.55
+  # but still oscillate if tilt sign is allowed to reverse the orbit.
+  label_refine_tilt_min_frontality: 0.75
+  # Below this the view is far from frontal: take the FULL orbit step.
+  label_refine_far_frontality: 0.35
+  label_refine_min_step_ms: 110
+  label_refine_tilt_step_gain: 0.55
+  label_refine_flip_confirm_frames: 2
+  # Flip this single flag on the field if refinement turns the wrong way.
+  label_refine_tilt_clockwise_when_positive: true
+  # One reversed half-step right after the label disappears mid-orbit.
+  label_backstep_on_loss_enabled: true
+  label_backstep_recent_steps: 2
+  label_backstep_min_seen_frames: 1
+  label_backstep_cooldown_steps: 8
+  # SCAN_QR too-close recovery: bounded backward steps when the code is
+  # clipped by the frame or fills it and cannot decode.
+  qr_too_close_backoff_ms: 260
+  qr_too_close_max_backoffs: 3
+  qr_too_close_edge_margin_px: 3
+  qr_too_close_height_ratio: 0.55
+  qr_gong_too_close_area_ratio: 0.55
+  label_orbit_coarse_after_steps: 8
+  label_orbit_coarse_step_ms: 900
+  label_orbit_coarse_speed: 24
+  label_refine_orbit_step_ms: 240
+  label_refine_orbit_speed: 24
+  label_refine_orbit_turn: 125
+  wall_escape_step_ms: 180
+  # --- Wall escape maneuver (expert fix 2026-07-06) ---
+  # The wall estimate is FRONT-camera only, so every `bw` is a blind drive
+  # toward an unmeasured rear wall (sweeps reached min_wall 16 cm despite
+  # the 38 cm escape threshold, mostly via chained bw escapes). Escapes now
+  # spend a small blind-backward budget, then turn out ~90 deg and leave
+  # with ONE calibrated straight drive. The budget refills on every fresh
+  # wall observation.
+  wall_escape_turn_out_enabled: true
+  wall_escape_blind_backward_budget_ms: 600
+  wall_escape_turn_out_ms: 700
+  wall_escape_turn_out_forward_ms: 400
+  # Stale front-wall estimates are dropped after this much commanded
+  # rotation (deg): the wall the camera measured no longer faces the robot.
+  wall_stale_max_turn_deg: 60
+  # Same gong rejected this many times by QR: relocate (backoff -> 90 deg
+  # turn -> calibrated straight drive) instead of only lengthening the
+  # cooldown, which relocks the same wrong gong when the correct one is not
+  # visible from the current pose (boot_0c3b198d frames 175-243).
+  qr_reject_reposition_after_rejects: 2
+  qr_reject_reposition_forward_ms: 500
+  # Same-wall sibling switch (2026-07-07): after a QR mismatch with the
+  # sibling gong visible on the SAME wall, do NOT turn-and-approach from
+  # QR-scan range (that path runs almost parallel to the wall, clips it,
+  # and ends at an undecodable oblique QR view). Instead: one bounded
+  # backward off the gong wall (skipped when the front wall already reads
+  # >= sibling_switch_min_standoff_cm), then wall-facing strafe steps
+  # (turn=0) until the sibling is roughly centered, then approach head-on.
+  # Board package 上板3: wrong-gong recovery backs off farther before
+  # looking for the second gong, leaving more room near the gong wall.
+  sibling_switch_backoff_ms: 900
+  sibling_switch_min_standoff_cm: 60
+  sibling_switch_strafe_max_steps: 8
+  sibling_strafe_step_ms: 320
+  sibling_strafe_speed: 16
+  # Turn-away variant: after a mismatch + 90 deg turn, a gong re-locked
+  # while the front wall reads close/unknown AND the gong already looms
+  # large gets one bounded backward before the approach starts (the old
+  # direct approach from that pose ran almost parallel to the wall).
+  post_mismatch_standoff_min_gong_height_ratio: 0.20
+  post_mismatch_standoff_unknown_wall_gong_height_ratio: 0.45
+  # Mission-level bounded recovery (expert fix 2026-07-06): a tripped
+  # bounded search/approach limit no longer ends the mission permanently.
+  # Up to 2 retries: reset counters, one wall-checked calibrated reposition
+  # drive, re-search from the earliest state consistent with progress.
+  max_mission_retries: 2
+  mission_retry_reposition_forward_ms: 500
+  # SCAN_QR view recovery was UNBOUNDED (undecodable code = adjust the
+  # viewing angle forever). ~3 direction alternations, then mission retry.
+  max_qr_view_recovery_steps: 24
+  # Every 3rd lost-step during QR view recovery translates (backward /
+  # lateral probe alternating) instead of spinning: in-place rotation can
+  # never reduce the QR incidence angle, and the board-log rehearsal burned
+  # 57 spins + both mission retries exactly this way.
+  qr_view_recovery_translate_every: 3
+  qr_view_recovery_backward_ms: 300
+  # Coarse pose guard (expert fix 2026-07-06, round 4): orientation-free
+  # wall floor for orbit motion. The pillar is at the exact field center,
+  # so distance-to-pillar bounds the nearest wall: margin >= 125 - r.
+  # r is anchored from the pillar bbox height with the calibrated focal
+  # (d = f*H/h_px, works in every distance-dropout mode) and dead-reckoned
+  # through blind stretches. The guard only SHORTENS/STOPS motion.
+  pose_guard_enabled: true
+  pose_guard_pillar_height_mm: 370
+  pose_guard_field_half_cm: 125
+  # IMPORTANT for the board: set to HALF the real chassis width. The current
+  # chassis is about 60 cm across, so wall/pose guards must reserve ~30 cm.
+  pose_guard_robot_radius_cm: 30
+  # 12/5 measured best across double-seed sweeps; larger margins were tried
+  # (16/10, for detection-latency slack) and REVERTED: they cost median
+  # frames and reshuffled more cases toward walls than they saved.
+  pose_guard_slow_margin_cm: 12
+  pose_guard_stop_margin_cm: 5
+  max_forward_step_ms: 300
+  forward_step_growth_ms: 50
+  forward_stable_growth_frames: 1
+  wall_soft_limit_enabled: true
+  wall_soft_forward_cap_ms: 140
+  wall_stale_fallback_enabled: true
+  wall_stale_max_age_frames: 30
+  wall_stale_forward_decay_cm_per_100ms: 6.0
+  # Tightened 3 -> 1 (2026-07-06): with 3, the first three forwards after
+  # the wall estimate drops out are full-length commits (550 ms ~= 29 cm
+  # each of wall-blind travel; focus_pulses sim reached 16 cm this way).
+  # Now only the first unknown-wall forward runs full length.
+  wall_unknown_forward_cap_after_steps: 1
+  approach_stop_area:
+    pillar: 18000
+    label_fallback: 6500
+    gong: 36000
+    gong_thrust: 360000
+  approach_stop_area_ratio:
+    gong: 0.10
+    gong_thrust: 0.16
+  max_stop_area_ratio: 0.88
+  approach_stop_distance_cm:
+    pillar: 35
+    pillar_standoff_min: 24
+    pillar_standoff_max: 38
+    wall_safety: 40
+    wall_soft_slow: 55
+    wall_soft_escape: 38
+  wall_safety_enabled: false
+  close_target:
+    height_ratio: 0.52
+    width_ratio: 0.20
+    area_ratio: 0.11
+  min_detection_conf:
+    pillar: 0.25
+    gong: 0.25
+    qrcode: 0.20
+    label: 0.22
+  max_forward_steps_without_area_growth: 5
+  min_area_growth_ratio: 0.02
+  direction_flip_deadband_ratio: 1.3
+  direction_flip_confirm_frames: 2
+  distance_trust_max_age_frames: 2
+  distance_stop_confirm_frames: 2
+  visual_close_min_cues: 2
+  visual_close_confirm_frames: 2
+  fine_forward_stable_frames_required: 1
+  fine_steer_speed: 24
+  gong_steer_speed: 30
+  fine_steer_turn_max: 180
+  # Stale-feedback divergence breaker (2026-07-07 board log: scene still
+  # sweeping 4 frames after `st`): after N same-direction alignment turns
+  # with no observed |offset| improvement, hold one frame. 0 disables.
+  align_stale_hold_after: 2
+  # Fine-align lost handling: hold this many lost frames (lets a laggy
+  # pipeline deliver a fresh frame), then bounded reacquire turns toward
+  # the last seen side, still capped by max_target_lost_frames.
+  fine_align_lost_hold_frames: 3
+  fine_align_lost_probe_enabled: true
+  fine_steer_max_offset_ratio: 0.30
+  # Board motion calibration measured on 2026-07-05:
+  # mv90 moves left, mv270 moves right; mv347,50,-40,1000 drives
+  # about 53 cm straight ahead with no visible self-spin.
+  calibrated_forward_enabled: true
+  calibrated_forward_angle: 347
+  calibrated_forward_speed: 50
+  calibrated_forward_turn: -40
+  calibrated_forward_reference_speed: 50
+  strafe_left_angle: 90
+  strafe_right_angle: 270
+  fine_turn_control_enabled: false
+  fine_turn_speed: 0
+  fine_turn_step_ms: 180
+  fine_turn_min_turn: 12
+  fine_turn_max_turn: 90
+  gong_center_deadband_px: 45
+  # --- Gong align-then-commit (2026-07-05 rework) ---
+  # Board evidence: forward+turn arcs slip laterally ~0.5x the forward travel,
+  # so the gong approach only uses pure timed rotation and calibrated straight
+  # commits. Keep gong_arc_steer_enabled false unless an arc profile has been
+  # physically calibrated on the current floor.
+  gong_commit_enabled: true
+  gong_arc_steer_enabled: false
+  gong_align_deadband_px: 85
+  gong_align_confirm_frames: 2
+  gong_recommit_confirm_frames: 1
+  gong_commit_far_ms: 1000
+  gong_commit_mid_ms: 550
+  gong_commit_near_ms: 220
+  # Pillar approach mirrors the gong strategy: pure align, then a longer
+  # calibrated straight commit. Distance, when trusted, trims the commit
+  # length so it does not blindly drive through the 35 cm stop threshold.
+  pillar_commit_enabled: true
+  pillar_align_deadband_px: 80
+  pillar_align_confirm_frames: 1
+  pillar_commit_far_ms: 550
+  pillar_commit_mid_ms: 420
+  pillar_commit_near_ms: 220
+  pillar_commit_far_distance_cm: 65
+  pillar_commit_near_distance_cm: 48
+  pillar_commit_distance_margin_cm: 5
+  gong_commit_far_area_ratio: 0.04
+  gong_commit_near_area_ratio: 0.10
+  # --- Image-based anti-wall-scrape guard (2026-07-07) ---------------------
+  # Uses only per-frame gong bbox geometry; never the jumpy front-wall
+  # distance estimate. See motion_primitives._gong_view_guard.
+  gong_view_guard_enabled: true
+  # Guard arms only once the gong bbox covers this frame fraction (close
+  # range, where wall risk exists and the bbox is big enough to trust).
+  gong_view_guard_min_area_ratio: 0.02
+  # Round gong plate: bbox width/height ~ cos(incidence). 0.72 ~ 44 deg.
+  gong_view_min_aspect_ratio: 0.72
+  # Keep confirm frames >= 2: the counters reset after every guard action,
+  # which with >= 2 guarantees a normal align frame between any two guard
+  # actions (1 would allow back-to-back actions).
+  gong_view_aspect_confirm_frames: 2
+  # Bbox edge within 5% of the frame border on the offset side counts as
+  # hugging that edge; confirmed after 3 consecutive same-side frames.
+  gong_edge_hug_margin_ratio: 0.05
+  gong_edge_hug_confirm_frames: 3
+  # Hug events tolerate short non-hug gaps (the scrape spiral re-centers the
+  # gong between hug frames); the count clears only after this many non-hug
+  # frames in a row.
+  gong_edge_hug_reset_gap_frames: 2
+  # Recovery motions: pure strafe away from the hugged edge (opens standoff
+  # from the wall tangent while keeping heading), or a budgeted backward
+  # when only the slim-aspect signal fired without a known side.
+  gong_view_guard_strafe_ms: 300
+  gong_view_guard_strafe_speed: 16
+  gong_view_guard_backoff_ms: 350
+  gong_view_guard_max_actions: 8
+  qrcode_scan_stop_area_ratio: 0.008
+  qrcode_approach_step_ms: 550
+  # Motion-driving confidence floors for gong/qrcode detections (YOLO ghosts
+  # on reflective surfaces score low). QR decode crops are unaffected.
+  gong_min_conf: 0.35
+  qrcode_min_conf: 0.25
+  # Reappearing gong must be seen this many consecutive frames before motion.
+  gong_reacquire_confirm_frames: 2
+  gong_reacquire_after_lost_frames: 2
+  # Pixel anchors expire after this many steps or this much commanded rotation.
+  anchor_max_age_steps: 15
+  anchor_max_rotation_deg: 30
+  # Wrong-gong bearing-sector memory (replaces long-lived pixel exclusion).
+  # Narrowed: same-side gongs can be ~24 deg apart; the sector is now a
+  # preference under starvation (see wrong_gong_sector_bypass_after_steps).
+  wrong_gong_sector_deg: 30
+  wrong_gong_sector_bypass_after_steps: 5
+  wrong_gong_heading_max_age_steps: 120
+  # 1280 px wide / ~65 deg HFOV; refine with phase21 calibration if needed.
+  pixels_per_degree: 19.7
+  # --- Per-speed straight-drive calibration (measured 2026-07-05) ---
+  # Speeds 20-40 track straight with plain mv0; only speed 50 needs the
+  # mv347 compensation. Profiles apply only within +/- tolerance of speed.
+  calibrated_forward_profiles:
+    - {speed: 20, angle: 0, turn: 0}
+    - {speed: 30, angle: 0, turn: 0}
+    - {speed: 40, angle: 0, turn: 0}
+    - {speed: 50, angle: 347, turn: -40}
+  calibrated_forward_speed_tolerance: 7
+  # --- QR-metric blind commit (requires calibration before it activates) ---
+  # camera_focal_length_px: run scripts/phase22_focal_calibration.py
+  # qr_code_side_mm: measure the printed QR side with a ruler
+  gong_blind_commit_enabled: true
+  camera_focal_length_px: 689.1
+  qr_code_side_mm: 75.5
+  gong_blind_commit_max_distance_mm: 600
+  attack_standoff_chop_mm: 250
+  attack_standoff_thrust_mm: 120
+  calibrated_forward_mm_per_s: 530
+  blind_commit_min_ms: 150
+  blind_commit_max_ms: 1200
+  qr_view_step_ms: 160
+  qr_view_speed: 16
+  qr_view_turn: 90
+  qr_view_center_deadband_ratio: 0.75
+  qr_view_tilt_threshold_deg: 10
+  qr_view_wall_escape_distance_cm: 38
+  # Generic wrong-QR recovery backoff. Increased in 上板3 so a rejected
+  # gong does not stay nose-close before turning/searching for the sibling.
+  qr_mismatch_backoff_ms: 700
+  # 2026-07-07: smaller per-step sweep on the post-reject sibling search -
+  # with the ~4-5 frame pipeline lag a wide sweep steps PAST the sibling
+  # before the decision frame catches up.
+  qr_mismatch_search_step_ms: 160
+  # Extra decision-frame settle after each post-reject search turn step, so
+  # buffered stale frames drain before the next look (the "spins in place
+  # but never sees the second gong" symptom).
+  qr_mismatch_search_extra_settle_ms: 800
+  distance_feature_min_overlap: 0.30
+  pillar_bbox_distance:
+    enabled: true
+    # Calibrated from C:\Users\Borde\Desktop\120cm using the fixed robot camera.
+    # Key formula: unclipped bbox height ratio; clipped near-range uses area and bottom position.
+    samples_key_to_cm: "0.48888889:80,0.54814815:70,0.63518519:60,0.98866619:50,1.01820766:40,1.09946518:30,1.17117631:20,1.43672531:10"
+  min_target_confirm_frames: 2
+  gong_confirm_frames_required: 1
+  attack_stable_frames_required: 1
+  qr_mismatch_search_steps: 3
+  qr_mismatch_anchor_release_steps: 12
+  gong_exclusion_radius_px: 260
+  allow_pillar_forward_steer_without_distance: false
+  max_pillar_search_steps: 48
+  max_gong_search_steps: 48
+  max_label_orbit_steps: 64
+  max_label_orbit_recoveries: 2
+  # Glimpse-proof bound: per-leg orbit steps reset whenever the label is
+  # sighted, so a flickering label (yellow pillar) could circle forever.
+  # The total counter only resets on recovery / OCR confirm.
+  max_label_orbit_total_steps: 120
+  # Bypass the OCR gates after this many consecutive failures while the
+  # label stays visible (anti-starvation for low-contrast labels).
+  label_gate_force_ocr_steps: 8
+  label_ocr_defer_frames: 2
+  label_ocr_no_tilt_defer_frames: 5
+  label_ocr_no_tilt_force_after_ready_frames: 10
+  label_ocr_min_frontality_score: 0.45
+  label_ocr_frontality_force_after_ready_frames: 10
+  label_ocr_force_after_ready_frames: 12
+  label_ocr_max_tilt_deg: 8
+  max_ocr_failures: 4
+  max_ocr_angle_recoveries: 4
+  ocr_recovery_orbit_steps: 2
+  max_pillar_approach_steps: 60
+  max_gong_approach_steps: 90
+  max_target_lost_frames: 6

@@ -1,0 +1,14 @@
+[Unit]
+Description=Combat Robot debug dashboard
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/combat_robot
+ExecStart=/usr/bin/env PYTHONPATH=src python3 scripts/phase19_debug_dashboard.py --host 0.0.0.0 --port 10032 --log-root /opt/combat_robot/logs/phase15_live_mission
+Restart=on-failure
+RestartSec=2s
+
+[Install]
+WantedBy=multi-user.target

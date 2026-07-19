@@ -1,0 +1,11 @@
+[Unit]
+Description=Refresh Combat Robot ethernet debug address
+
+[Timer]
+OnBootSec=5s
+OnUnitActiveSec=10s
+AccuracySec=1s
+Unit=combat-robot-ethernet-debug-net.service
+
+[Install]
+WantedBy=timers.target

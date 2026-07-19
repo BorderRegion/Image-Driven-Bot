@@ -1,0 +1,13 @@
+[Unit]
+Description=Combat Robot USB debug network
+After=network-pre.target
+Before=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/combat_robot
+ExecStart=/opt/combat_robot/scripts/setup_usb_debug_net.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
